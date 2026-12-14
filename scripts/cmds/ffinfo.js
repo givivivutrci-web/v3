@@ -39,9 +39,9 @@ async function getApiBaseUrl() {
 
 module.exports = {
   config: {
-    name: "ff info",
+    name: "ffinfo",
     aliases: ["freefireinfo"],
-    version: "3.5",
+    version: "4.0",
     author: "xalman",
     countDown: 5,
     role: 0,
