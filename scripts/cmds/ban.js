@@ -11,25 +11,29 @@ module.exports = {
   config: {
     name: "ban",
     aliases: ["ban", "unban", "banlist"],
-    version: "2.0",
+    version: "3.0",
     author: "MOJAHAID",
     countDown: 5,
-    role: 2, // শুধু তুমি পারবা
-    shortDescription: "ব্যান করলে বট চলবো না",
-    longDescription: "ব্যান করা মেম্বার আর বট ইউজ করতে পারবে না",
+    role: 2,
+    shortDescription: "ব্যান = সব বন্ধ",
+    longDescription: "ব্যান খাইলে কোনো কমান্ড, hi, bot কিছুই চলবে না",
     category: "admin",
     guide: "{pn}ban @tag | {pn}unban @tag | {pn}banlist"
   },
 
-  // ⭐ এইটাই আসল কাজ - ব্যান হওয়া কেউ মেসেজ দিলেই আটকাইয়া দিবে
-  onChat: async function({ api, event }) {
+  // ⭐ ব্যান খাওয়া কেউ কিছু লিখলেই বট একদম চুপ থাকবে
+  onChat: async function({ api, event, usersData }) {
     const data = getData();
     if (data.includes(event.senderID)) {
-      // যদি সে ! দিয়ে কমান্ড চালাইতে চায়, তাইলে ব্লক
-      if (event.body?.startsWith("!") || event.body?.startsWith("/")) {
-        return api.sendMessage(`🚫 তুমি ব্যান খাইছো!\n\nতুমি আর এই বট ইউজ করতে পারবা না।\nএডমিনের সাথে কথা বলো।\n> MADE BY MOJAHAID`, event.threadID, event.messageID);
-      }
+      // GoatBot কে বলতেছি এই মেসেজটা আর আগাইতে দিও না
+      // যাতে hi, bot, pair, top - কিছুই না চলে
+      return;
     }
+    // আর যদি usersData তে ব্যান থাকে, ঐটাও চেক করো
+    try {
+      const u = await usersData.get(event.senderID);
+      if (u?.banned?.status) return;
+    } catch(e) {}
   },
 
   onStart: async function({ api, event, args, usersData }) {
@@ -53,19 +57,19 @@ module.exports = {
       const newData = data.filter(x => x != id);
       fs.writeFileSync(dataPath, JSON.stringify(newData));
       try { await usersData.set(id, { banned: { status: false } }); } catch(e) {}
-      return api.sendMessage(`✅ আনব্যান ডান! এখন সে আবার বট চালাইতে পারবো।`, event.threadID, event.messageID);
+      return api.sendMessage(`✅ আনব্যান ডান! এখন সে আবার সব চালাইতে পারবো।`, event.threadID, event.messageID);
     }
 
-    // BAN
     const targetID = Object.keys(event.mentions)[0] || event.messageReply?.senderID;
     if (!targetID) return api.sendMessage("❌ কাকে ব্যান করবো? ট্যাগ করো।\nযেমন: !ban @নাম", event.threadID, event.messageID);
     if (data.includes(targetID)) return api.sendMessage("সে আগেই ব্যান আছে।", event.threadID, event.messageID);
 
     data.push(targetID);
     fs.writeFileSync(dataPath, JSON.stringify(data));
+    // ⭐ এই লাইনটাই আসল - GoatBot এর ভিতরে ব্যান করে দিলাম
     try { await usersData.set(targetID, { banned: { status: true, reason: "Banned by MOJAHAID", date: Date.now() } }); } catch(e) {}
 
     const name = (await usersData.get(targetID))?.name || "User";
-    api.sendMessage(`🚫 𝗕𝗔𝗡𝗡𝗘𝗗 🚫\n━━━━━━━━━━━━━━\n👤 নাম: ${name}\n\nসে আর এই বটের কোনো কমান্ড চালাইতে পারবো না।\n!top, !pair, !info, !hack - কিছুই চলবো না।\n> MADE BY MOJAHAID`, event.threadID, event.messageID);
+    api.sendMessage(`🚫 𝗕𝗔𝗡𝗡𝗘𝗗 🚫\n━━━━━━━━━━━━━━\n👤 নাম: ${name}\n\nসে এখন থেকে কোনো কিছুই চালাইতে পারবো না।\n!top ❌  !pair ❌  !info ❌  hi ❌  bot ❌\nএকদম সব বন্ধ।\n> MADE BY MOJAHAID`, event.threadID, event.messageID);
   }
 };
