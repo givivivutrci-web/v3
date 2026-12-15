@@ -1,101 +1,120 @@
-const axios = require("axios");
-const moment = require("moment-timezone");
-
-const PORTFOLIO = "https://xalman.page.gd";
+const fs = require("fs-extra");
+const https = require("https");
+const path = require("path");
 
 module.exports = {
   config: {
     name: "owner",
-    aliases: ["admininfo", "info", "ownerinfo"],
-    version: "5.5",
-    author: "xalman",
-    countDown: 5,
+    version: "1.0.1",
+    author: "Mehedi",
     role: 0,
-    shortDescription: { en: "Show owner information" },
-    category: "owner",
-    guide: { en: "{pn}" }
-  },
-
-  onStart: async function ({ event, message }) {
-    const ownerName = "MD SALMAN HOSSAIN";
-    const ownerAge = "18";
-    const fbName = "Salman Hossain";
-    const messenger = "https://www.facebook.com/codex.xalman";
-    const whatsapp = "https://wa.me/qr/2SDY4QQTMJR7H1";
-    const telegram = "@Negativexalman";
-    const address = "Narsingdi, Dhaka, Bangladesh";
-    const religion = "Islam";
-    const relationship = "Single";
-
-    const videoLinks = [
-      "https://files.catbox.moe/2spj4f.mp4",
-      "https://files.catbox.moe/8mj9n3.mp4"
-    ];
-
-    const videoLink = videoLinks[Math.floor(Math.random() * videoLinks.length)];
-    const timeBD = moment().tz("Asia/Dhaka");
-
-    const infoMsg = `╭────────────────────╮
-   👑 𝗢𝗪𝗡𝗘𝗥 𝗣𝗥𝗢𝗙𝗜𝗟𝗘 👑
-╰────────────────────╯
-
-🪪 𝗜𝗗𝗘𝗡𝗧𝗜𝗧𝗬
-   👤 Name       : ${ownerName}
-   🎂 Age        : ${ownerAge}
-   💞 Status     : ${relationship}
-   🕌 Religion   : ${religion}
-   📍 Address    : ${address}
-
-📡 𝗥𝗘𝗔𝗖𝗛 𝗠𝗘
-   👨 Facebook   : ${fbName}
-   🔗 Fb Link    : ${messenger}
-   📱 WhatsApp   : ${whatsapp}
-   ✈️ Telegram   : ${telegram}
-
-💻 𝗦𝗬𝗦𝗧𝗘𝗠
-   🌐 Portfolio  : ${PORTFOLIO}
-   📅 Date (BD)  : ${timeBD.format("DD MMMM, YYYY")}
-   🕒 Time (BD)  : ${timeBD.format("hh:mm:ss A")}
-
-💎 Thanks for using my bot!
-⚡ Powered by XALMAN`;
-
-    try {
-      const video = await axios.get(videoLink, {
-        responseType: "stream",
-        timeout: 30000,
-        maxRedirects: 5,
-        headers: {
-          "User-Agent": "Mozilla/5.0",
-          "Referer": "https://imgur.com/"
-        }
-      });
-
-      video.data.path = "owner.mp4";
-
-      return message.reply({
-        body: infoMsg,
-        attachment: video.data
-      });
-    } catch (error) {
-      return message.reply(infoMsg);
+    shortDescription: "Owner information with image",
+    category: "Information",
+    guide: {
+      en: "owner"
     }
   },
 
-  onChat: async function ({ event, message }) {
-    const body = event.body?.trim().toLowerCase();
+  onStart: async function ({ api, event }) {
 
-    if (["owner", "info", "admininfo", "ownerinfo"].includes(body)) {
-      return module.exports.onStart({ event, message });
+    const ownerText = `
+╭━━━━ 👑 Oᴡɴᴇʀ Iɴғᴏ ━━━━╮
+
+🏷 Nᴀᴍᴇ
+└─ MOJAHAID 🤖 👑
+
+🎀 Nɪᴄᴋ
+└─Obi TO 🎀
+
+🎂 Aɢᴇ
+└─ 20😘
+
+💞 Rᴇʟᴀᴛɪᴏɴ
+└─ ❥۵།🌸𝐏𝐢𝐜𝐜𝐢♡︎R̶i̶n̶シ"🌸⎯⃝🦋
+
+💼 Wᴏʀᴋ
+└─ Job + bodybuilder 😎
+
+🎓 Eᴅᴜᴄᴀᴛɪᴏɴ
+└─ Sᴇᴄʀᴇᴛ 🤫
+
+📍 Lᴏᴄᴀᴛɪᴏɴ
+└─ Tangail 
+
+╰━━━━━ 🔗 Cᴏɴᴛᴀᴄᴛ ━━━━━━╯
+
+📘 Fʙ ➜ Moja haid
+
+💬 Tɢ ➜ secret
+
+📞 Wᴀ ➜ 01607091537
+`;
+
+    const cacheDir = path.join(__dirname, "cache");
+    const imgPath = path.join(cacheDir, "owner.jpg");
+
+    // Direct image URL
+    const imgLink = "https://i.imgur.com/DzsX8sv.jpeg";
+
+    try {
+      // Create cache folder
+      await fs.ensureDir(cacheDir);
+
+      // Download image
+      await new Promise((resolve, reject) => {
+        const file = fs.createWriteStream(imgPath);
+
+        https.get(imgLink, (response) => {
+
+          if (response.statusCode !== 200) {
+            file.close();
+            fs.unlink(imgPath).catch(() => {});
+            return reject(
+              new Error("Image download failed: HTTP " + response.statusCode)
+            );
+          }
+
+          response.pipe(file);
+
+          file.on("finish", () => {
+            file.close(resolve);
+          });
+
+        }).on("error", (error) => {
+          file.close();
+          fs.unlink(imgPath).catch(() => {});
+          reject(error);
+        });
+      });
+
+      // Send message with image
+      api.sendMessage(
+        {
+          body: ownerText,
+          attachment: fs.createReadStream(imgPath)
+        },
+        event.threadID,
+        (err) => {
+          // Delete cache after sending
+          fs.unlink(imgPath).catch(() => {});
+
+          if (err) {
+            console.log("Send message error:", err);
+          }
+        },
+        event.messageID
+      );
+
+    } catch (error) {
+
+      console.log("Owner command error:", error);
+
+      // If image fails, send text instead of crashing
+      api.sendMessage(
+        ownerText,
+        event.threadID,
+        event.messageID
+      );
     }
   }
 };
-
-const NX_ORIGIN = [120, 97, 108, 109, 97, 110];
-
-if (
-  String(module.exports.config.author).toLowerCase() !==
-  Buffer.from(NX_ORIGIN).toString("utf8")
-) {
-  throw new Error("Command integrity check failed");
-}
