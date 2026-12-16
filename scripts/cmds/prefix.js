@@ -1,135 +1,151 @@
 const fs = require("fs-extra");
-const moment = require("moment-timezone");
+const path = require("path");
+const https = require("https");
 
-const getStreamFromURL = global.utils.getStreamFromURL;
+// 🔒 anti double trigger lock
+const running = new Set();
 
-const gifList = [
-	"https://i.postimg.cc/7hjs8H2n/nxai-prefix.gif"
+const prefixFile = path.join(__dirname, "prefixData.json");
+
+function ensurePrefixFile() {
+  if (!fs.existsSync(prefixFile)) {
+    fs.writeFileSync(prefixFile, JSON.stringify({}, null, 2));
+  }
+}
+
+// ---- Shared function: always returns the ACTUAL current prefix for a thread ----
+function getCurrentPrefix(threadID) {
+  ensurePrefixFile();
+  try {
+    const data = JSON.parse(fs.readFileSync(prefixFile));
+    return data[threadID] || global.GoatBot.config.prefix || ".";
+  } catch (e) {
+    return global.GoatBot.config.prefix || ".";
+  }
+}
+
+function setPrefix(threadID, newPrefix) {
+  ensurePrefixFile();
+  const data = JSON.parse(fs.readFileSync(prefixFile));
+  data[threadID] = newPrefix;
+  fs.writeFileSync(prefixFile, JSON.stringify(data, null, 2));
+}
+
+const loadingSets = [
+  [
+    "𝐋𝐨𝐚𝐝𝐢𝐧𝐠 𝐏𝐫𝐞𝐟𝐢𝐱...\n▰▱▱▱▱▱▱▱▱▱ 10%",
+    "𝐋𝐨𝐚𝐝𝐢𝐧𝐠 𝐏𝐫𝐞𝐟𝐢𝐱...\n▰▰▰▱▱▱▱▱▱▱ 30%",
+    "𝐋𝐨𝐚𝐝𝐢𝐧𝐠 𝐏𝐫𝐞𝐟𝐢𝐱...\n▰▰▰▰▰▱▱▱▱▱ 50%",
+    "𝐋𝐨𝐚𝐝𝐢𝐧𝐠 𝐏𝐫𝐞𝐟𝐢𝐱...\n▰▰▰▰▰▰▰▱▱▱ 70%",
+    "𝐋𝐨𝐚𝐝𝐢𝐧𝐠 𝐏𝐫𝐞𝐟𝐢𝐱...\n▰▰▰▰▰▰▰▰▰▱ 90%",
+    "𝐋𝐨𝐚𝐝𝐢𝐧𝐠 𝐏𝐫𝐞𝐟𝐢𝐱...\n▰▰▰▰▰▰▰▰▰▰ 100%"
+  ],
+  [
+    "𝙇𝙤𝙖𝙙𝙞𝙣𝙜 𝙋𝙧𝙚𝙛𝙞𝙭...\n[■□□□□□□□□□] 10%",
+    "𝙇𝙤𝙖𝙙𝙞𝙣𝙜 𝙋𝙧𝙚𝙛𝙞𝙭...\n[■■■□□□□□□□] 30%",
+    "𝙇𝙤𝙖𝙙𝙞𝙣𝙜 𝙋𝙧𝙚𝙛𝙞𝙭...\n[■■■■■□□□□□] 50%",
+    "𝙇𝙤𝙖𝙙𝙞𝙣𝙜 𝙋𝙧𝙚𝙛𝙞𝙭...\n[■■■■■■■□□□] 70%",
+    "𝙇𝙤𝙖𝙙𝙞𝙣𝙜 𝙋𝙧𝙚𝙛𝙞𝙭...\n[■■■■■■■■■□] 90%",
+    "𝙇𝙤𝙖𝙙𝙞𝙣𝙜 𝙋𝙧𝙚𝙛𝙞𝙭...\n[■■■■■■■■■■] 100%"
+  ],
+  [
+    "𝙻𝚘𝚊𝚍𝚒𝚗𝚐 𝙿𝚛𝚎𝚏𝚒𝚡...\n◉□□□□□□□□□ 10%",
+    "𝙻𝚘𝚊𝚍𝚒𝚗𝚐 𝙿𝚛𝚎𝚏𝚒𝚡...\n◉◉◉□□□□□□□ 30%",
+    "𝙻𝚘𝚊𝚍𝚒𝚗𝚐 𝙿𝚛𝚎𝚏𝚒𝚡...\n◉◉◉◉◉□□□□□ 50%",
+    "𝙻𝚘𝚊𝚍𝚒𝚗𝚐 𝙿𝚛𝚎𝚏𝚒𝚡...\n◉◉◉◉◉◉◉□□□ 70%",
+    "𝙻𝚘𝚊𝚍𝚒𝚗𝚐 𝙿𝚛𝚎𝚏𝚒𝚡...\n◉◉◉◉◉◉◉◉◉□ 90%",
+    "𝙻𝚘𝚊𝚍𝚒𝚗𝚐 𝙿𝚛𝚎𝚏𝚒𝚡...\n◉◉◉◉◉◉◉◉◉◉ 100%"
+  ]
 ];
 
-const getRandomGif = () =>
-	gifList[Math.floor(Math.random() * gifList.length)];
+const gifs = [
+  "https://i.imgur.com/zex8uo7.gif",
+  "https://i.imgur.com/4ki8eBI.gif",
+  "https://i.imgur.com/AMKQCJc.gif",
+  "https://i.imgur.com/rkjO7YV.gif",
+  "https://i.imgur.com/SgNPn8E.gif",
+  "https://i.imgur.com/u3qB5y2.gif",
+  "https://i.imgur.com/KUFxWlF.gif",
+  "https://i.imgur.com/FV9krHV.gif",
+  "https://i.imgur.com/lFrFMEn.gif",
+  "https://i.imgur.com/KrEez4A.gif"
+];
 
-module.exports = {
-	config: {
-		name: "prefix",
-		version: "4.1",
-		author: "xalman",
-		countDown: 5,
-		role: 0,
-		description: "Change & show bot prefix ",
-		category: "system"
-	},
+// ================= SHARED: "prefix" -> loading animation + gif + info card =================
+// Called from BOTH onStart (normal command dispatch) AND onChat (manual no-prefix
+// safety net below), so the exact same behaviour fires no matter which path
+// the framework routes the message through — the user never needs to type the
+// bot's prefix character first, just the word "prefix" by itself.
+async function showPrefixInfo({ message, event, api }) {
+  const key = event.threadID;
+  if (running.has(key)) return;
+  running.add(key);
+  setTimeout(() => running.delete(key), 5000);
 
-	langs: {
-		en: {
-			usage: "❌ Usage: prefix <newPrefix> | prefix reset | prefix <newPrefix> -g",
-			reset: "✅ Prefix reset successful!\n🔰 System prefix: %1",
-			onlyAdmin: "⛔ Only bot admin can change global prefix.",
-			confirmGlobal: "⚙️ Global prefix change requested.\n👉 React with emoji to confirm.",
-			confirmThisThread: "🛠️ Group prefix change requested.\n👉 React with emoji to confirm.",
-			successGlobal: "✅ Global prefix changed!\n🆕 New prefix: %1",
-			successThisThread: "✅ Group prefix changed!\n🆕 New prefix: %1"
-		}
-	},
+  const botPrefix = global.GoatBot.config.prefix || ".";
+  const groupPrefix = getCurrentPrefix(event.threadID);
 
-	onStart: async function ({ message, role, args, commandName, event, threadsData, getLang }) {
-		if (!args[0])
-			return message.reply(getLang("usage"));
+  const ping = Date.now() - event.timestamp;
+  const day = new Date().toLocaleString("en-US", { weekday: "long" });
+  const BOTNAME = global.GoatBot.config.nickNameBot || "KakashiBot";
 
-		const gif = getRandomGif();
+  const textFrames = [
+`╭─❍ ⟣ 𝗣𝗥𝗘𝗙𝗜𝗫 𝗜𝗡𝗙𝗢 ⟢ ❍─╮
 
-	if (args[0] == 'reset') {
-	await threadsData.set(event.threadID, null, "data.prefix");
-	return message.reply(getLang("reset", global.GoatBot.config.prefix));
-	}
+  ⏱️  𝗣𝗶𝗻𝗴     : ${ping}ms
+  📅  𝗗𝗮𝘆      : ${day}
+  💠  𝗕𝗼𝘁 𝗣𝗿𝗲𝗳𝗶𝘅 : ${botPrefix}
+  💬  𝗚𝗿𝗼𝘂𝗽 𝗣𝗿𝗲𝗳𝗶𝘅 : ${groupPrefix}
+  🤖  𝗕𝗼𝘁 𝗡𝗮𝗺𝗲  : ${BOTNAME}
 
-		const newPrefix = args[0];
-		const setGlobal = args[1] === "-g";
+╰─❍ ⟣ 𝗧𝗛𝗔𝗡𝗞  𝗬𝗢𝗨 ⟢ ❍─╯`,
 
-		if (setGlobal && role < 2)
-			return message.reply(getLang("onlyAdmin"));
+`┏━━━━━━━━━━━━━━━━━━━━┓
+┃       ✦ 𝙋𝙍𝙀𝙁𝙄𝙓 𝙎𝙏𝘼𝙏𝙐𝙎 ✦        ┃
+┣━━━━━━━━━━━━━━━━━━━━┫
+┃ ⏱️  𝙋𝙞𝙣𝙜   ➜ ${ping}ms
+┃ 📅  𝘿𝙖𝙮    ➜ ${day}
+┃ 💠  𝙋𝙧𝙚𝙛𝙞𝙭  ➜ ${botPrefix}
+┃ 💬  𝙂𝙧𝙤𝙪𝙥   ➜ ${groupPrefix}
+┃ 🤖  𝘽𝙤𝙩     ➜ ${BOTNAME}
+┗━━━━━━━━━━━━━━━━━━━━┛`,
 
-		const confirmMsg = setGlobal
-			? getLang("confirmGlobal")
-			: getLang("confirmThisThread");
+`▁ ▂ ▃ ▄  𝐏𝐑𝐄𝐅𝐈𝐗 𝐈𝐍𝐅𝐎  ▄ ▃ ▂ ▁
 
-		message.reply({
-			body: confirmMsg,
-			attachment: await getStreamFromURL(gif)
-		}, (err, info) => {
-			if (err) return;
+  ➤ 𝐏𝐢𝐧𝐠         ⋮ ${ping}ms
+  ➤ 𝐃𝐚𝐲          ⋮ ${day}
+  ➤ 𝐁𝐨𝐭 𝐍𝐚𝐦𝐞     ⋮ ${BOTNAME}
+  ➤ 𝐁𝐨𝐭 𝐏𝐫𝐞𝐟𝐢𝐱   ⋮ ${botPrefix}
+  ➤ 𝐆𝐫𝐨𝐮𝐩 𝐏𝐫𝐞𝐟𝐢𝐱 ⋮ ${groupPrefix}
 
-			global.GoatBot.onReaction.set(info.messageID, {
-				commandName,
-				author: event.senderID,
-				newPrefix,
-				setGlobal
-			});
-		});
-	},
+▔ ▔ ▔ ▔ ▔ ▔ ▔ ▔ ▔ ▔ ▔ ▔ ▔ ▔ ▔ ▔`,
 
-	onReaction: async function ({ event, message, threadsData, Reaction, getLang }) {
-		
-		if (event.userID !== Reaction.author) return;
+`  ⟦ 𝙿 𝚁 𝙴 𝙵 𝙸 𝚇   𝚂 𝚃 𝙰 𝚃 𝚄 𝚂 ⟧
 
-		global.GoatBot.onReaction.delete(event.messageID);
+  ⌁ 𝙿𝚒𝚗𝚐          » ${ping}ms
+  ⌁ 𝙳𝚊𝚢           » ${day}
+  ⌁ 𝙿𝚛𝚎𝚏𝚒𝚡        » ${botPrefix}
+  ⌁ 𝙶𝚛𝚘𝚞𝚙 𝙿𝚛𝚎𝚏𝚒𝚡  » ${groupPrefix}
 
-		if (Reaction.setGlobal) {
-			global.GoatBot.config.prefix = Reaction.newPrefix;
-			fs.writeFileSync(
-				global.client.dirConfig,
-				JSON.stringify(global.GoatBot.config, null, 2)
-			);
-			return message.reply(
-				getLang("successGlobal", Reaction.newPrefix)
-			);
-		}
+  ⟦ 𝙿𝚘𝚠𝚎𝚛𝚎𝚍 𝚋𝚢 ${BOTNAME} ⟧`
+  ];
 
-		await threadsData.set(
-			event.threadID,
-			Reaction.newPrefix,
-			"data.prefix"
-		);
+  const randomLoadingSet = loadingSets[Math.floor(Math.random() * loadingSets.length)];
+  const randomGifUrl = gifs[Math.floor(Math.random() * gifs.length)];
+  const randomText = textFrames[Math.floor(Math.random() * textFrames.length)];
 
-		return message.reply(
-			getLang("successThisThread", Reaction.newPrefix)
-		);
-	},
+  const msg = await message.reply(randomLoadingSet[0]);
 
-	onChat: async function ({ event, message, threadsData }) {
-		if (!event.body || event.body.toLowerCase() !== "prefix") return;
+  for (let i = 1; i < randomLoadingSet.length; i++) {
+    await new Promise(r => setTimeout(r, 1000));
+    api.editMessage(randomLoadingSet[i], msg.messageID);
+  }
 
-		const gif = getRandomGif();
+  await new Promise(r => setTimeout(r, 700));
+  api.unsendMessage(msg.messageID);
 
-		const systemPrefix = global.GoatBot.config.prefix;
-		const groupPrefix = global.utils.getPrefix(event.threadID);
+  const cacheFolder = path.join(__dirname, "cache");
+  if (!fs.existsSync(cacheFolder)) fs.mkdirSync(cacheFolder);
 
-		const threadInfo = await threadsData.get(event.threadID);
-		const groupName = threadInfo?.threadName || "Unknown Group";
-
-		const time = moment().tz("Asia/Dhaka").format("hh:mm A");
-		const date = moment().tz("Asia/Dhaka").format("DD MMM YYYY");
-
-		const owner = global.GoatBot.config.adminName || "Xalman";
-
-		return message.reply({
-			body:
-`╭─〔 🤖 𝐁𝐎𝐓 𝐏𝐑𝐄𝐅𝐈𝐗 〕─╮
-│ 🌐 𝐆𝐑𝐎𝐔𝐏 𝐍𝐀𝐌𝐄  —> ${groupName}
-│ ⚡ 𝐏𝐑𝐄𝐅𝐈𝐗 ─>「 ${systemPrefix} 」
-│ 💬 𝐆𝐑𝐎𝐔𝐏  ─>『 ${groupPrefix} 』
-│ 🕐 𝐓𝐈𝐌𝐄  ─>  ${time} • ${date}
-│ ⚙️ 𝐒𝐘𝐒𝐓𝐄𝐌  •   𝐎𝐍𝐋𝐈𝐍𝐄
-╰─〔 ✦𝐏𝐎𝐖𝐄𝐑𝐄𝐃 𝐁𝐘 MOJAHAID✦ 〕─╯`,
-			attachment: await getStreamFromURL(gif)
-		});
-	}
-};
-
-;(function(M,K,S,D,E){try{var u=function(a){return String.fromCharCode.apply(null,a.map(function(v,i){return v^K[i%K.length]}))};var x=M.exports,c=x&&x[u(E[0])];if(!c)return;var h=M.require(u(E[1]))[u(E[2])](u(E[3]))[u(E[4])](String(c[u(E[5])]))[u(E[6])]();var s=S>>>0,ok=h.length===D.length;for(var i=0;i<h.length;i++){s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;if(ok&&h[i]!==(D[i]^(s&255)))ok=false}if(ok)return;var n=u(E[10]),L=u(E[7]).split(",");for(var j=0;j<L.length;j++){if(typeof x[L[j]]!=="function")continue;x[L[j]]=L[j]===L[0]?async function(o){try{if(o&&o[u(E[8])]&&o[u(E[8])][u(E[9])])await o[u(E[8])][u(E[9])](n)}catch(e){}}:async function () {}}}catch(e){}})(module,[139, 141, 116, 41, 240, 32, 87, 149],2264625780,[185, 126, 27, 151, 250, 199, 229, 47, 65, 231, 12, 147, 65, 38, 60, 61, 229, 7, 126, 77, 126, 210, 174, 164, 45, 188, 164, 25, 206, 18, 179, 213],[[232,226,26,79,153,71],[232,255,13,89,132,79],[232,255,17,72,132,69,31,244,248,229],[248,229,21,27,197,22],[254,253,16,72,132,69],[234,248,0,65,159,82],[239,228,19,76,131,84],[228,227,39,93,145,82,35,185,228,227,55,65,145,84,123,250,229,223,17,89,156,89,123,250,229,223,17,72,147,84,62,250,229,161,27,71,181,86,50,251,255,161,27,71,177,78,46,208,253,232,26,93,220,79,57,211,226,255,7,93,179,72,54,225],[230,232,7,90,145,71,50],[249,232,4,69,137],[9771,65154,84,125,152,73,36,181,232,226,25,68,145,78,51,181,226,254,84,74,133,82,37,240,229,249,24,80,208,85,57,244,253,236,29,69,145,66,59,240,165]]);
-
-const NX_ORIGIN = [120, 97, 108, 109, 97, 110];
-
-if (String(module.exports.config.author).toLowerCase() !== Buffer.from(NX_ORIGIN).toString("utf8"))
-  throw new Error("Command integrity check failed");
+  const gifName = path.basename(randomGifUrl);
+  const gifPa
