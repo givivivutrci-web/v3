@@ -16,7 +16,7 @@ module.exports = {
   config: {
     name: "vip",
     aliases: ["viplist"],
-    version: "2.0",
+    version: "3.0",
     author: "Mojahaid",
     countDown: 5,
     role: 2,
@@ -31,33 +31,36 @@ module.exports = {
     let vips = getVip();
 
     if (action === "list") {
-      if (vips.length === 0) return message.reply("👑 VIP LIST\n\n❌ এখনো কোনো VIP নাই।");
-      let msg = "👑 VIP LIST 👑\n\n";
+      if (vips.length === 0) {
+        return message.reply("╭─── 👑 VIP LIST 👑 ───╮\n│\n│  ❌ এখনো কোনো VIP নাই।\n│\n╰─────────────────╯\n💖 Mojahaid 💖");
+      }
+      let msg = "╭─── 👑 VIP LIST 👑 ───╮\n│\n";
       for (let i = 0; i < vips.length; i++) {
         let name = vips[i].name || "Unknown";
         try { name = await usersData.getName(vips[i].id); } catch (e) {}
-        msg += `${i + 1}. ${name}\n`;
+        msg += `│  ${i + 1}. ✨ ${name}\n`;
       }
+      msg += "│\n╰─────────────────╯\n💖 Mojahaid 💖";
       return message.reply(msg);
     }
 
     if (action === "add") {
-      if (!targetID) return message.reply("❌ ব্যবহার: /vip add @user\n\nমেনশন বা রিপ্লাই দিয়া লিখো।");
-      if (vips.find(v => v.id == targetID)) return message.reply("⚠️ এই ইউজার আগেই VIP আছে।");
+      if (!targetID) return message.reply("╭─── 👑 VIP 👑 ───╮\n│\n│  ❌ ব্যবহার: /vip add @user\n│  মেনশন বা রিপ্লাই দিয়া লিখো।\n│\n╰─────────────────╯\n💖 Mojahaid 💖");
+      if (vips.find(v => v.id == targetID)) return message.reply("╭─── 👑 VIP 👑 ───╮\n│\n│  ⚠️ এই ইউজার আগেই VIP আছে।\n│\n╰─────────────────╯\n💖 Mojahaid 💖");
       const name = await usersData.getName(targetID);
       vips.push({ id: targetID, name });
       saveVip(vips);
-      return message.reply(`✅ ${name} কে VIP বানাই দিছি! 👑`);
+      return message.reply(`╭─── 👑 VIP ADDED 👑 ───╮\n│\n│  ✨ ${name}\n│  কে VIP বানাই দিছি! 👑\n│\n╰─────────────────╯\n💖 Mojahaid 💖`);
     }
 
     if (action === "remove") {
-      if (!targetID) return message.reply("❌ ব্যবহার: /vip remove @user");
+      if (!targetID) return message.reply("╭─── 👑 VIP 👑 ───╮\n│\n│  ❌ ব্যবহার: /vip remove @user\n│\n╰─────────────────╯\n💖 Mojahaid 💖");
       const name = await usersData.getName(targetID);
       vips = vips.filter(v => v.id != targetID);
       saveVip(vips);
-      return message.reply(`✅ ${name} এর VIP রিমুভ কইরা দিছি।`);
+      return message.reply(`╭─── 👑 VIP REMOVED 👑 ───╮\n│\n│  💔 ${name}\n│  এর VIP রিমুভ কইরা দিছি।\n│\n╰─────────────────╯\n💖 Mojahaid 💖`);
     }
 
-    return message.reply("👑 VIP COMMAND\n\n/vip add @user - VIP বানাও\n/vip remove @user - VIP রিমুভ করো\n/vip list - VIP লিস্ট দেখো");
+    return message.reply("╭─── 👑 VIP COMMAND 👑 ───╮\n│\n│  ✨ /vip add @user\n│  ➤ VIP বানাও\n│\n│  💔 /vip remove @user\n│  ➤ VIP রিমুভ করো\n│\n│  📋 /vip list\n│  ➤ VIP লিস্ট দেখো\n│\n╰─────────────────╯\n💖 Mojahaid 💖");
   }
 };
