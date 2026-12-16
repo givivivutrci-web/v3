@@ -1,201 +1,129 @@
-const { getPrefix } = global.utils;
-const { commands, aliases } = global.GoatBot;
-
-function getDescription(config, langCode) {
-  const desc = config.shortDescription || config.description || config.longDescription;
-
-  if (!desc) return "No description available ok";
-  if (typeof desc === "string") return desc;
-
-  if (typeof desc === "object") {
-    return desc[langCode] || desc.en || Object.values(desc)[0] || "No description available";
-  }
-
-  return "No description available";
-}
-
-function getGuideText(config, langCode, prefix) {
-  let guide = config.guide;
-
-  if (!guide) return "";
-
-  if (typeof guide === "object") {
-    guide = guide[langCode] || guide.en || guide.body || Object.values(guide).find(value => typeof value === "string") || "";
-    if (typeof guide === "object") guide = guide.body || "";
-  }
-
-  if (typeof guide !== "string") return "";
-
-  return guide
-    .replace(/\{pn\}/g, prefix + config.name)
-    .replace(/\{p\}/g, prefix);
-}
-
-function getCategoryEmoji(category) {
-  const map = {
-    AI: "🤖",
-    ANIME: "🌸",
-    "BOX CHAT": "💬",
-    ECONOMY: "💰",
-    "FUN & SOCIAL": "🎉",
-    GAMES: "🎮",
-    IMAGE: "🖼️",
-    ISLAMIC: "🕌",
-    LOVE: "💖",
-    MEDIA: "🎵",
-    OWNER: "👑",
-    RANK: "🏆",
-    SYSTEM: "⚙️",
-    TOOLS: "🛠️",
-    TTS: "🗣️",
-    UTILITY: "🧰",
-    OTHERS: "✨"
-  };
-  return map[category] || "✨";
-}
-
 module.exports = {
   config: {
     name: "help",
-    aliases: ["commands", "cmds"],
-    version: "4.1",
-    author: "Xalman",
-    countDown: 5,
+    aliases: ["menu"],
+    version: "15.0",
+    author: "MOJAHAID",
     role: 0,
-    shortDescription: { en: "View command usage" },
-    longDescription: { en: "View all available commands" },
-    description: "View command usage and command list",
-    category: "SYSTEM",
-    guide: { en: "{pn} [command name]" },
-    priority: 1
+    countDown: 3,
+    shortDescription: "Help Menu - 225 Commands With Page",
+    category: "System",
+    guide: "{pn}help [page | command]"
   },
 
-  langs: {
-    en: {
-      commandNotFound: "⚠️ 𝐂𝐨𝐦𝐦𝐚𝐧𝐝 \"%1\" 𝐧𝐨𝐭 𝐟𝐨𝐮𝐧𝐝!",
-      getInfoCommand: `╭───〔 📌 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐈𝐍𝐅𝐎 〕───╮
-│
-│ ✨ 𝐍𝐚𝐦𝐞        : %1
-│ 📝 𝐃𝐞𝐬𝐜𝐫𝐢𝐩𝐭𝐢𝐨𝐧 : %2
-│ 🏷️ 𝐀𝐥𝐢𝐚𝐬𝐞𝐬     : %3
-│ 🧬 𝐕𝐞𝐫𝐬𝐢𝐨𝐧     : %4
-│ 🛡️ 𝐑𝐨𝐥𝐞        : %5
-│ ⏳ 𝐂𝐨𝐨𝐥𝐝𝐨𝐰𝐧    : %6s
-│ 👤 𝐀𝐮𝐭𝐡𝐨𝐫      : %7
-│
-├───〔 📖 𝐔𝐒𝐀𝐆𝐄 〕─────────┤
-%8
-╰────────────────────────╯`
-    }
-  },
+  onStart: async function ({ message, args, prefix, api }) {
+    const commandsMap = global.GoatBot.commands;
 
-  onStart: async function ({ api, message, args, event, usersData, threadsData, getLang, role }) {
-    const { threadID } = event;
-    const langCode = await threadsData.get(threadID, "data.lang") || global.GoatBot.config.language;
-    const prefix = getPrefix(threadID);
+    const categoryIcons = {
+      "Admin": "⚜️", "AI": "🧠", "Group": "👥", "Image": "🖼️",
+      "Game": "🎮", "Love": "💗", "Tag Fun": "🏷️", "NSFW": "🔞",
+      "Media": "🎬", "System": "⚙️", "Utility": "🛠️", "Fun": "😂",
+      "Economy": "💰", "Owner": "👑", "Rank": "🏆", "Search": "🔍",
+      "Entertainment": "🎭", "Others": "📦"
+    };
 
-    const commandName = (args[0] || "").toLowerCase();
-    const command = commands.get(commandName) || commands.get(aliases.get(commandName));
+    // ===== SINGLE COMMAND INFO =====
+    // .help <commandName> লিখলে ওইটার ইনফো দিবে
+    // কিন্তু .help 1 / 2 / 3 / 4 / 5 লিখলে পেজ দিবে
+    if (args[0] && isNaN(args[0])) {
+      const cmd = commandsMap.get(args[0].toLowerCase())
+        || [...commandsMap.values()].find(c => c.config.aliases?.includes(args[0].toLowerCase()));
+      if (!cmd) return message.reply(`❌ | Command not found!\nTry: ${prefix}help`);
+      return message.reply(
+`彡 𝗖𝗢𝗠𝗠𝗔𝗡𝗗 𝗜𝗡𝗙𝗢 彡
 
-    if (!args[0]) {
-      const categories = {};
-      let totalCommands = 0;
-
-      for (const [, value] of commands) {
-        if (value.config.role > role) continue;
-
-        const category = (value.config.category || "OTHERS").toUpperCase();
-
-        if (!categories[category]) {
-          categories[category] = [];
-        }
-
-        categories[category].push(value.config.name);
-        totalCommands++;
-      }
-
-      let adminName = "Not Set";
-      const adminList = global.GoatBot?.config?.adminBot;
-      if (Array.isArray(adminList) && adminList.length > 0) {
-        const firstAdminUid = String(adminList[0]).trim();
-        if (firstAdminUid) {
-          try {
-            adminName = await usersData.getName(firstAdminUid);
-          } catch (_) {
-            adminName = null;
-          }
-          if (!adminName && api && typeof api.getUserInfo === "function") {
-            try {
-              const info = await api.getUserInfo(firstAdminUid);
-              adminName = info?.[firstAdminUid]?.name || firstAdminUid;
-            } catch (_) {
-              adminName = firstAdminUid;
-            }
-          }
-          if (!adminName) {
-            adminName = firstAdminUid;
-          }
-        }
-      }
-
-      let helpMsg = `╭━━━━━〔 ✨ 𝐍𝐗 𝐀𝐈 𝐌𝐄𝐍𝐔 ✨ 〕━━━━━╮
-┃
-`;
-
-      for (const category of Object.keys(categories).sort()) {
-        const names = categories[category].sort();
-        const emoji = getCategoryEmoji(category);
-
-        helpMsg += `┣━━〔 ${emoji} ${category} (${names.length}) 〕\n`;
-        helpMsg += `┃ ${names.map(cmd => `〘 ${cmd} 〙`).join(" ")}\n`;
-        helpMsg += `┃\n`;
-      }
-
-      helpMsg += `┣━━〔 📊 𝐈𝐍𝐅𝐎 〕━━━━━━━━━━━━━┫
-┃
-┃ 👑 𝐀𝐝𝐦𝐢𝐧    : ${adminName}
-┃ 💠 𝐏𝐫𝐞𝐟𝐢𝐱    : ${prefix}
-┃ 📦 𝐂𝐨𝐦𝐦𝐚𝐧𝐝𝐬  : ${totalCommands}
-┃
-╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯
-💡 𝐓𝐢𝐩: ${prefix}help <command> 𝐝𝐢𝐲𝐞 𝐝𝐞𝐭𝐚𝐢𝐥𝐬 𝐝𝐞𝐤𝐡𝐨`;
-
-      return message.reply(helpMsg);
+  📌  𝗡𝗮𝗺𝗲       : ${cmd.config.name}
+  🗂️  𝗖𝗮𝘁𝗲𝗴𝗼𝗿𝘆    : ${cmd.config.category}
+  📝  𝗗𝗲𝘀𝗰𝗿𝗶𝗽𝘁𝗶𝗼𝗻  : ${cmd.config.shortDescription || "N/A"}
+  💡  𝗨𝘀𝗮𝗴𝗲       : ${prefix}${cmd.config.name}
+  🔖  𝗔𝗹𝗶𝗮𝘀𝗲𝘀      : ${cmd.config.aliases ? cmd.config.aliases.join(", ") : "None"}`
+      );
     }
 
-    if (!command) {
-      return message.reply(getLang("commandNotFound", args[0]));
+    // ===== সব কমান্ড নেওয়া, কোনো ফিল্টার নাই =====
+    const allCommands = [];
+    const categories = {};
+
+    for (let [name, cmd] of commandsMap) {
+      const cat = cmd.config.category || "Others";
+      if (!categories[cat]) categories[cat] = [];
+      categories[cat].push(name);
+      allCommands.push({ name, cat });
     }
 
-    const config = command.config;
-    const description = getDescription(config, langCode);
-    const usage = getGuideText(config, langCode, prefix);
+    // নাম অনুযায়ী সাজানো
+    allCommands.sort((a, b) => a.name.localeCompare(b.name));
 
-    const permission =
-      config.role == 0 ? "All Users" :
-      config.role == 1 ? "Group Admin" :
-      config.role == 2 ? "Bot Admin" :
-      config.role == 3 ? "Premium User" :
-      config.role == 4 ? "Developer" :
-      "Unknown";
+    const PER_PAGE = 50;
+    const total = allCommands.length;
+    const totalPage = Math.ceil(total / PER_PAGE);
 
-    const usageText = usage
-      .split("\n")
-      .map(line => `│   ${line}`)
-      .join("\n");
+    let page = parseInt(args[0]) || 1;
+    if (page < 1) page = 1;
+    if (page > totalPage) page = totalPage;
 
-    return message.reply(
-      getLang(
-        "getInfoCommand",
-        config.name,
-        description,
-        config.aliases?.join(", ") || "None",
-        config.version || "1.0.0",
-        permission,
-        config.countDown || 1,
-        config.author || "Unknown",
-        usageText
-      )
-    );
+    const start = (page - 1) * PER_PAGE;
+    const end = start + PER_PAGE;
+    const pageCommands = allCommands.slice(start, end);
+
+    // ===== LOADING =====
+    const loadingFrames = [
+      "⏳ 𝗟𝗼𝗮𝗱𝗶𝗻𝗴 𝗛𝗲𝗹𝗽 𝗠𝗲𝗻𝘂...\n▰▱▱▱▱▱▱▱▱▱ 10%",
+      "⏳ 𝗟𝗼𝗮𝗱𝗶𝗻𝗴 𝗛𝗲𝗹𝗽 𝗠𝗲𝗻𝘂...\n▰▰▰▱▱▱▱▱▱▱ 30%",
+      "⏳ 𝗟𝗼𝗮𝗱𝗶𝗻𝗴 𝗛𝗲𝗹𝗽 𝗠𝗲𝗻𝘂...\n▰▰▰▰▰▱▱▱▱▱ 50%",
+      "⏳ 𝗟𝗼𝗮𝗱𝗶𝗻𝗴 𝗛𝗲𝗹𝗽 𝗠𝗲𝗻𝘂...\n▰▰▰▰▰▰▰▱▱▱ 70%",
+      "⏳ 𝗟𝗼𝗮𝗱𝗶𝗻𝗴 𝗛𝗲𝗹𝗽 𝗠𝗲𝗻𝘂...\n▰▰▰▰▰▰▰▰▰▱ 90%",
+      "✅ 𝗛𝗲𝗹𝗽 𝗠𝗲𝗻𝘂 𝗥𝗲𝗮𝗱𝘆!\n▰▰▰▰▰▰▰▰▰▰ 100%"
+    ];
+
+    let loadingMsg;
+    try { loadingMsg = await message.reply(loadingFrames[0]); } catch {}
+    for (let i = 1; i < loadingFrames.length; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      if (loadingMsg) {
+        try { await api.editMessage(loadingFrames[i], loadingMsg.messageID); } catch {}
+      }
+    }
+
+    const now = new Date();
+    const dateStr = now.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka" });
+    const timeStr = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true, timeZone: "Asia/Dhaka" });
+
+    let msg = `彡 𝗧𝗢𝗥𝗨 𝗛𝗘𝗟𝗣 𝗣𝗔𝗡𝗘𝗟 彡\n\n`;
+    msg += `   📦  𝗧𝗼𝘁𝗮𝗹 𝗖𝗼𝗺𝗺𝗮𝗻𝗱𝘀 : ${total}\n`;
+    msg += `   📄  𝗣𝗮𝗴𝗲         : ${page}/${totalPage}\n`;
+    msg += `   🔑  𝗣𝗿𝗲𝗳𝗶𝘅       : 『 ${prefix} 』\n`;
+    msg += `   📅  𝗗𝗮𝘁𝗲         : ${dateStr}\n`;
+    msg += `   🕒  𝗧𝗶𝗺𝗲 (𝗕𝗗)    : ${timeStr}\n\n`;
+    msg += `   ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬\n\n`;
+
+    // পেজের কমান্ডগুলা ক্যাটাগরি অনুযায়ী দেখানো
+    const pageCats = {};
+    for (let c of pageCommands) {
+      if (!pageCats[c.cat]) pageCats[c.cat] = [];
+      pageCats[c.cat].push(c.name);
+    }
+
+    for (let [cat, cmds] of Object.entries(pageCats)) {
+      const icon = categoryIcons[cat] || "📦";
+      msg += `┌─「 ${icon}  ${cat.toUpperCase()} 」\n`;
+      for (let i = 0; i < cmds.length; i += 2) {
+        const left = cmds[i];
+        const right = cmds[i + 1];
+        msg += right ? `│  ✧ ${left}   ✧ ${right}\n` : `│  ✧ ${left}\n`;
+      }
+      msg += `└───────────────\n\n`;
+    }
+
+    msg += `彡 𝗡𝗘𝗫𝗧 𝗣𝗔𝗚𝗘 彡\n`;
+    if (page < totalPage) msg += `   👉 Next : ${prefix}help ${page + 1}\n`;
+    if (page > 1) msg += `   👈 Prev : ${prefix}help ${page - 1}\n`;
+    msg += `   👤 Admin : MOJAHAID\n`;
+    msg += `   💡 Tip : ${prefix}help <command> = Command Info`;
+
+    if (loadingMsg) {
+      try { await api.unsendMessage(loadingMsg.messageID); } catch {}
+    }
+    return message.reply(msg);
   }
 };
