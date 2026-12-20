@@ -640,7 +640,7 @@ module.exports = {
 🔻 SIZE — ${formatSize(stats.size)}
 🔻 TIME — ${elapsed}s
 ────────────────────
-⚙️ POWERED BY XALMAN`;
+⚙️ POWERED BY MOJAHAID`;
 
       await message.reply({
         body: caption,
