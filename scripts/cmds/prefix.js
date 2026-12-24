@@ -111,8 +111,8 @@ module.exports = {
     const time = moment().tz("Asia/Dhaka").format("hh:mm A");
     const date = moment().tz("Asia/Dhaka").format("DD MMM YYYY");
 
-    const owner = "Uday Hasan Siyam";
-    const location = "Kishoreganj, Bangladesh";
+    const owner = "Moja haid";
+    const location = "Tangail, Bangladesh";
 
     return message.reply({
       body:
@@ -125,7 +125,7 @@ module.exports = {
 ┃ 👑 𓆩OWNER𓆪: 《𓆩${owner}𓆪》
 ┃ 📍 𓆩LOCATION𓆪: 《𓆩${location}𓆪》
 ┃ ⚡ 𓆩STATUS𓆪: 《𓆩ONLINE𓆪》
-╰━━━〔《𓆩SIZUKA𓆪》〕━━━╯`,
+╰━━━〔《𓆩মো্জা্ হি্দ্𓆪》〕━━━╯`,
       attachment: await getStreamFromURL(gif)
     });
   }
